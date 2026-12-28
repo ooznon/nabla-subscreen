@@ -1,2 +1,15 @@
 __pycache__/
 *.pyc
+
+# The game's artwork, and anything built with it: never publish
+*.webp
+*.dll
+preview.html
+
+# Private or made on your own PC
+*.keystore
+*.ini
+*.log
+android-tools/
+*.lib
+*.idsig

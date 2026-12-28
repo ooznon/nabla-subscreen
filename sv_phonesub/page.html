@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>NABLA subscreen</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:url(bg.webp);touch-action:none;contain:strict}
+#stage.custom{background:url(ui.webp)}
+#back{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+#bgbtn{left:655px;top:29px;width:220px;height:64px;border:3px solid #c0e070;border-radius:10px;background:#111;font-size:30px}
+#bgbox button{width:760px;height:120px;border:3px solid #c0e070;border-radius:14px;background:#111}
+#stage.find{background:url(find.webp)}
+#stage.find.custom{background:url(findui.webp)}
+#stage>*,#opts>*,#find>*,.drop>*{position:absolute}
+#opts,#find{left:0;top:0;width:0;height:0}
+button{appearance:none;border:0;padding:0;margin:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.art{display:block;background:url(art.webp) no-repeat;pointer-events:none}
+.hit{display:flex;align-items:center;justify-content:center}
+/* own layer, so dragging moves a small picture and does not repaint the page */
+.knob{will-change:transform}
+.num{contain:strict;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 0 4px #000,0 0 4px #000}
+.drop{width:232px;height:136px}
+.drop .ext{left:0;top:136px;width:232px;background:#000d;display:none}
+.drop button{display:none}
+.drop button .art{position:absolute}
+.drop button.on{display:block}
+.open{z-index:5}
+.open .ext,.open button{display:block}
+.lock{opacity:.45}
+#pad{left:0;top:0;width:0;height:0;z-index:6}
+#pad>*{position:absolute}
+#pad>.art{pointer-events:auto}   /* a tap between keys must not reach the setting underneath */
+#pad .hit:active .art{filter:brightness(1.8)}
+[hidden]{display:none!important}
+:focus-visible{outline:4px solid #ffd166;outline-offset:3px}
+#status{left:890px;top:30px;width:1000px;height:60px;display:flex;align-items:center;justify-content:flex-end;font-size:34px;color:#d9f2b0}
+#login,#bgbox{left:0;top:0;width:1920px;height:1080px;z-index:9;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;font-size:44px;text-align:center}
+#login input{font:inherit;font-size:72px;width:460px;text-align:center;border-radius:14px;border:3px solid #c0e070;background:#111;color:#fff;padding:12px;letter-spacing:4px;user-select:text;-webkit-user-select:text}
+#find input,#find select{font:inherit;font-size:34px;height:72px;border:3px solid #8a8f94;border-radius:8px;background:#111d;color:#fff;padding:0 16px;user-select:text;-webkit-user-select:text}
+#find input:focus,#find select:focus{border-color:#ffb84d}
+#info{left:18px;top:420px;width:838px;height:372px;background:#5558;border:3px solid #8a8f94}
+#info>*{position:absolute;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#info img,.row img{background:#0008}
+#list{left:879px;top:140px;width:1041px;height:940px;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;contain:strict}
+.row{position:absolute;left:0;top:0;width:1010px;height:148px;background:#000b;border:3px solid #444;text-align:left;contain:strict}
+.row.at{border-color:#ffb84d;background:#3a2600d0}
+.row>*{position:absolute;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row img{left:18px;top:17px;width:108px;height:108px}
+.row b{left:148px;top:18px;width:520px;font-size:34px}
+.row i{left:148px;top:78px;width:520px;font-size:26px;font-style:normal;color:#ccc}
+.lvs{display:flex;flex-wrap:wrap;gap:8px}
+.row .lvs{left:690px;top:24px;width:310px}
+.lvs span{width:98px;height:42px;line-height:42px;border-radius:5px;font-size:20px;letter-spacing:-.5px;font-weight:700;text-align:center;background:#5a3fb0}
+.lvs .l1{background:#b08a00}.lvs .l2{background:#b3262e}.lvs .l3{background:#c0308c}.lvs .l4{background:#e8e8e8;color:#111}.lvs .l5{background:#1a7f8f}
+</style>
+<div id="stage">
+  <div id="status" role="status"></div>
+  <form id="login" hidden>
+    <label for="code" id="ask">Enter the code from sv_phonesub.ini on the PC</label>
+    <input id="code" inputmode="numeric" maxlength="8" autocomplete="off">
+  </form>
+  <div id="opts"></div>
+  <div id="find" hidden>
+    <input id="q" type="search" placeholder="Title or artist" aria-label="Search by title or artist" autocomplete="off" enterkeyhint="search" style="left:18px;top:140px;width:838px">
+    <select id="fdiff" aria-label="Difficulty" style="left:18px;top:228px;width:270px"></select>
+    <select id="flevel" aria-label="Level" style="left:302px;top:228px;width:270px"></select>
+    <select id="fver" aria-label="Game version" style="left:586px;top:228px;width:270px"></select>
+    <select id="fsort" aria-label="Sort" style="left:18px;top:316px;width:400px"></select>
+    <div id="count" role="status" style="left:440px;top:332px;width:416px;font-size:32px;text-align:right"></div>
+    <div id="info" hidden></div>
+    <div id="list" aria-label="Songs"></div>
+  </div>
+  <button id="bgbtn" type="button">Background</button>
+  <div id="bgbox" hidden>
+    <button id="bgpick" type="button">Choose a picture or MP4</button>
+    <button id="bgreset" type="button">Use the original</button>
+    <button id="bgclose" type="button">Close</button>
+    <input id="bgfile" type="file" accept="image/*,video/mp4" hidden>
+  </div>
+</div>
+<script>
+// Sprite table: name -> [x, y, width, height] in art.webp. Written by make_art.py.
+const ART = {"key_panel":[0,0,342,499],"key_open":[344,0,108,108],"key":[454,0,96,94],"key_del":[552,0,198,94],"tab_option0":[752,0,250,90],"tab_option1":[0,501,250,90],"tab_search0":[252,501,250,90],"tab_search1":[504,501,250,90],"key_0":[756,501,68,68],"key_1":[826,501,68,68],"key_2":[896,501,68,68],"key_3":[0,593,68,68],"key_4":[70,593,68,68],"key_5":[140,593,68,68],"key_6":[210,593,68,68],"key_7":[280,593,68,68],"key_8":[350,593,68,68],"key_9":[420,593,68,68],"key_00":[490,593,68,68],"headphone_volume_minus0":[560,593,46,60],"headphone_volume_minus1":[608,593,46,60],"headphone_volume_plus0":[656,593,46,60],"headphone_volume_plus1":[704,593,46,60],"option_top0":[0,663,304,54],"option_top1":[306,663,304,54],"option_lighting0":[612,663,304,54],"option_lighting1":[0,719,304,54],"key_close":[306,719,58,53],"panel_linecoler_blue0":[366,719,96,48],"panel_linecoler_blue1":[464,719,96,48],"panel_linecoler_red0":[562,719,96,48],"panel_linecoler_red1":[660,719,96,48],"panel_linecoler_green0":[758,719,96,48],"panel_linecoler_green1":[856,719,96,48],"panel_linecoler_yellow0":[0,775,96,48],"panel_linecoler_yellow1":[98,775,96,48],"upper_plus0":[196,775,196,46],"upper_plus1":[394,775,196,46],"upper0":[592,775,196,46],"upper1":[790,775,196,46],"standard0":[0,825,196,46],"standard1":[198,825,196,46],"lower0":[396,825,196,46],"lower1":[594,825,196,46],"option_off0":[792,825,196,46],"option_off1":[0,873,196,46],"early_late_all0":[198,873,196,46],"early_late_all1":[396,873,196,46],"early_late_critical0":[594,873,196,46],"early_late_critical1":[792,873,196,46],"early_late_near0":[0,921,196,46],"early_late_near1":[198,921,196,46],"early_late_off0":[396,921,196,46],"early_late_off1":[594,921,196,46],"bg_100per0":[792,921,196,46],"bg_100per1":[0,969,196,46],"bg_75per0":[198,969,196,46],"bg_75per1":[396,969,196,46],"bg_50per0":[594,969,196,46],"bg_50per1":[792,969,196,46],"random0":[0,1017,196,46],"random1":[198,1017,196,46],"mirror0":[396,1017,196,46],"mirror1":[594,1017,196,46],"mirror_rondom0":[792,1017,196,46],"mirror_rondom1":[0,1065,196,46],"rondom_s0":[198,1065,196,46],"rondom_s1":[396,1065,196,46],"effective_rate0":[594,1065,196,46],"effective_rate1":[792,1065,196,46],"excessive_rate0":[0,1113,196,46],"excessive_rate1":[198,1113,196,46],"ultra_rate0":[396,1113,196,46],"ultra_rate1":[594,1113,196,46],"challenge_target0":[792,1113,222,46],"challenge_target1":[0,1161,222,46],"challenge_puc0":[224,1161,196,46],"challenge_puc1":[422,1161,196,46],"challenge_uc0":[620,1161,196,46],"challenge_uc1":[818,1161,196,46],"challenge_matching0":[0,1209,222,46],"challenge_matching1":[224,1209,222,46],"challenge_hiscore0":[448,1209,196,46],"challenge_hiscore1":[646,1209,196,46],"challenge_s0":[0,1257,196,46],"challenge_s1":[198,1257,196,46],"challenge_aaaplus0":[396,1257,196,46],"challenge_aaaplus1":[594,1257,196,46],"challenge_aaa0":[792,1257,196,46],"challenge_aaa1":[0,1305,196,46],"best_score_new0":[198,1305,196,46],"best_score_new1":[396,1305,196,46],"best_score_all0":[594,1305,196,46],"best_score_all1":[792,1305,196,46],"best_score_all_konasute0":[0,1353,196,46],"best_score_all_konasute1":[198,1353,196,46],"option_on0":[396,1353,196,46],"option_on1":[594,1353,196,46],"score_style0":[792,1353,196,46],"score_style1":[0,1401,196,46],"fix0":[198,1401,168,46],"fix1":[368,1401,168,46],"lane_preview0":[538,1401,230,46],"lane_preview1":[770,1401,230,46],"ars0":[0,1449,196,46],"ars1":[198,1449,196,46],"knob":[396,1449,108,32],"hispeed_arrow_plus0":[506,1449,40,28],"hispeed_arrow_plus1":[548,1449,40,28],"EARLY0":[590,1449,220,22],"EARLY1":[0,1497,220,22],"LATE0":[222,1497,220,22],"LATE1":[444,1497,220,22],"fixbar":[666,1497,62,8]};
+// All positions below are the game's own, on its 1920x1080 subscreen.
+// Drop-downs: key, label, x, y, open height, choices as [value, name, sprite, open y].
+const DROPS = [
+  ['elpos', 'Early/late position', 163, 247, 338, [[2, 'Upper+', 'upper_plus', 73], [1, 'Upper', 'upper', 124], [0, 'Standard', 'standard', 175], [4, 'Lower', 'lower', 226], [3, 'Off', 'option_off', 277]]],
+  ['elms', 'Plus/minus ms display', 406, 247, 338, [[2, 'All', 'early_late_all', 73], [1, 'Critical', 'early_late_critical', 141], [0, 'Near', 'early_late_near', 207], [3, 'Off', 'early_late_off', 276]]],
+  ['elstyle', 'Early/late display', 649, 247, 272, [[1, 'Critical', 'early_late_critical', 73], [0, 'Near', 'early_late_near', 141], [2, 'Off', 'early_late_off', 208]]],
+  ['bg', 'Background brightness', 163, 393, 272, [[0, '100%', 'bg_100per', 73], [1, '75%', 'bg_75per', 141], [2, '50%', 'bg_50per', 208]]],
+  ['arrange', 'Random and mirror', 406, 393, 338, [[0, 'Off', 'option_off', 73], [1, 'Random', 'random', 124], [2, 'Mirror', 'mirror', 175], [3, 'Mirror random', 'mirror_rondom', 226], [4, 'S-random', 'rondom_s', 277]]],
+  ['gauge', 'Gauge', 649, 393, 285, [[0, 'Effective', 'effective_rate', 73], [1, 'Excessive', 'excessive_rate', 141], [2, 'Maxxive', 'ultra_rate', 207]]],
+  ['linel', 'Left line colour', 891, 393, 336, [[0, 'Blue', 'panel_linecoler_blue', 73], [1, 'Red', 'panel_linecoler_red', 141], [2, 'Green', 'panel_linecoler_green', 207], [3, 'Yellow', 'panel_linecoler_yellow', 276]], 13],
+  ['liner', 'Right line colour', 891, 393, 336, [[0, 'Blue', 'panel_linecoler_blue', 73], [1, 'Red', 'panel_linecoler_red', 141], [2, 'Green', 'panel_linecoler_green', 207], [3, 'Yellow', 'panel_linecoler_yellow', 276]], 123],
+  ['chal', 'Challenge option', 406, 685, 292, [[0, 'Off', 'option_off', 73], [1, 'Target', 'challenge_target', 124], [2, 'PUC', 'challenge_puc', 175], [3, 'UC', 'challenge_uc', 226]]],
+  ['target', 'Target score', 649, 685, 338, [[0, 'Matching', 'challenge_matching', 73], [1, 'High score', 'challenge_hiscore', 124], [2, 'S', 'challenge_s', 175], [3, 'AAA+', 'challenge_aaaplus', 226], [4, 'AAA', 'challenge_aaa', 277]]],
+  ['best', 'Best score', 891, 685, 272, [[0, 'New', 'best_score_new', 73], [1, 'All', 'best_score_all', 141], [2, 'All with Konasute', 'best_score_all_konasute', 208]]],
+];
+// Two-state buttons: key, label, sprite, x, y.
+const TOGGLES = [
+  ['elcolor', 'Swap early/late colours', 'option_on', 909, 320], ['scrit', 'S-Critical', 'option_on', 181, 613],
+  ['voice', 'Navigator voice', 'option_on', 424, 613], ['valk', 'Valkyrie effect', 'option_on', 667, 613],
+  ['rank', 'Rank display', 'option_on', 909, 613], ['score', 'EX score', 'score_style', 181, 758],
+  ['avg', 'Average score', 'option_on', 424, 905], ['ars', 'ARS', 'ars', 667, 414],
+  ['preview', 'Lane preview', 'lane_preview', 1312, 949], ['fix', 'Save lane speed', 'fix', 1601, 949],
+];
+// Sliders: key, label, x, drag step (arrows and keys always move by 1, which is 0.01 for lane speed), key of the switch behind the number.
+const SLIDERS = [['sound', 'Judgment timing, sound', 1175, 1, 'soundms'], ['draw', 'Judgment timing, visual', 1393, 1, 'drawms'], ['lane', 'Lane speed', 1610, 5]];
+const LOW = 556.5, HIGH = 34.5, TOP = 257;    // knob centre at the minimum and maximum
+
+const $ = id => document.getElementById(id), stage = $('stage'), opts = $('opts'), draws = [], queue = {};
+let home = stage, state = null, seen = '', busy = false, hold = 0, code = '0';     // 0: none entered; the USB cable needs none
+const val = k => state.v[k][0];
+const ON_SELECT = ['scrit', 'arrange', 'preview'], NO_SONG = ['gauge', 'ars'], AT_START = ['elstyle', 'elms'];   // music select only; not in a song; read by the game when a song starts
+const can = k => state.ready && (state.menu || k == 'lane' || k == 'phones' || state.open && !ON_SELECT.includes(k) && !(state.song && NO_SONG.includes(k)));
+const at = (e, x, y) => (e.style.left = x + 'px', e.style.top = y + 'px', e);
+function make(tag, cls, x, y, w, h, parent = home) {
+  const e = document.createElement(tag); e.className = cls; at(e, x, y);
+  if (w) e.style.width = w + 'px', e.style.height = h + 'px';
+  if (tag == 'button') e.type = 'button';
+  return parent.appendChild(e);
+}
+// These skip work when nothing changed: weak phones pay for every style or text write.
+function art(e, name) {
+  if (e.shown == name) return e;
+  const [x, y, w, h] = ART[name], s = e.style;
+  e.shown = name; s.width = w + 'px'; s.height = h + 'px'; s.backgroundPosition = `-${x}px -${y}px`;
+  return e;
+}
+const text = (e, s) => { if (e.said !== s) e.textContent = e.said = s; };
+const attr = (e, k, v) => { if (e.getAttribute(k) != String(v)) e.setAttribute(k, v); };
+const moveY = (e, y) => { if (e.y !== y) e.style.transform = `translateY(${e.y = y}px)`; };
+function sprite(name, x, y, parent) { return art(make('span', 'art', x, y, 0, 0, parent), name); }
+// A button whose touch area is larger than its picture; `held` repeats while pressed.
+function button(label, name, x, y, pad, fn, held) {
+  const [, , w, h] = ART[name], b = make('button', 'hit', x - pad, y - pad, w + 2 * pad, h + 2 * pad), pic = art(document.createElement('span'), name);
+  pic.className = 'art'; b.append(pic); b.setAttribute('aria-label', label); b.pic = pic;
+  if (!held) { b.onclick = fn; return b; }
+  let t; const stop = () => { clearTimeout(t); if (pressed) art(pic, pressed + 0); };
+  const pressed = name.slice(0, -1), again = () => { fn(); t = setTimeout(again, 80); };
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); art(pic, pressed + 1); fn(); t = setTimeout(again, 400); };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = stop;
+  b.onclick = e => { if (!e.detail) fn(); };              // keyboard only; touch already did it
+  return b;
+}
+function closeDrops(except) { document.querySelectorAll('.open').forEach(d => d != except && d.classList.remove('open')); }
+
+const tabs = [button('Settings', 'tab_option0', 131, 23, 0, () => showFinder(false)), button('Find a song', 'tab_search1', 384, 23, 0, () => showFinder(true))];
+tabs[0].style.opacity = .5;
+home = opts;
+sprite('option_top1', 608, 138); sprite('option_lighting0', 1008, 138).style.opacity = .35;
+
+const panels = {};
+for (const [k, label, x, y, h, items, side] of DROPS) {
+  const key = x + ',' + y;
+  let d = panels[key];
+  if (!d) {
+    d = panels[key] = make('div', 'drop', x, y);
+    make('div', 'ext', 0, 136, 232, h - 136, d);
+    d.onclick = () => { if (!state || !can(k)) return; closeDrops(d); d.classList.toggle('open'); };
+  }
+  d.setAttribute('role', 'group');
+  const bs = items.map(([v, name, s, top]) => {
+    const [, , w, ih] = ART[s + 0], bw = side == null ? 196 : 96, b = make('button', '', side == null ? 18 : side, 73, bw, ih, d);
+    b.setAttribute('aria-label', `${label}: ${name}`);
+    const pic = sprite(s + 0, (bw - w) / 2, 0, b);   // some labels are wider than their button
+    b.onclick = e => { if (!d.classList.contains('open')) return; e.stopPropagation(); d.classList.remove('open'); send(k, v); };
+    return () => {
+      const on = val(k) == v, open = d.classList.contains('open');
+      b.classList.toggle('on', on); attr(b, 'aria-pressed', on);
+      b.style.top = (open ? top : 73) + 'px'; art(pic, s + (on ? 1 : 0));
+    };
+  });
+  d.addEventListener('click', () => state && render());
+  draws.push(() => { d.classList.toggle('lock', !can(k)); if (!can(k)) d.classList.remove('open'); bs.forEach(f => f()); });
+}
+for (const n of ['EARLY', 'LATE']) {
+  const e = sprite(n + 0, 898, 269);
+  draws.push(() => { art(e, n + (val('elcolor') > 0 ? 1 : 0)); e.classList.toggle('lock', !can('elcolor')); });
+}
+for (const [k, label, s, x, y] of TOGGLES) {
+  const isOn = () => k == 'fix' ? val('fix') == val('lane') : val(k) > 0;
+  const b = button(label, s + 0, x, y, k == 'ars' ? 0 : 12, () => state && can(k) && send(k, isOn() ? 0 : 1));
+  draws.push(() => {
+    b.hidden = val(k) < 0;                                 // the game does not offer it now
+    art(b.pic, s + (isOn() ? 1 : 0)); attr(b, 'aria-pressed', isOn());
+    b.classList.toggle('lock', !can(k) || k == 'score' && !val('scrit'));
+  });
+}
+{
+  const step = d => () => state && can('phones') && send('phones', val('phones') + d);
+  const m = button('Headphone volume down', 'headphone_volume_minus0', 170, 886, 8, step(-1), true);
+  const p = button('Headphone volume up', 'headphone_volume_plus0', 342, 886, 8, step(1), true);
+  const n = make('div', 'num', 226, 884, 105, 63);
+  draws.push(() => { text(n, val('phones')); [m, p, n].forEach(e => e.classList.toggle('lock', !can('phones'))); });
+}
+for (const [k, label, x, by, ms] of SLIDERS) {
+  const words = () => k == 'lane' ? (val(k) / 100).toFixed(2) : (val(k) > 0 ? '+' : '') + val(k) + (val(ms) ? 'ms' : '');
+  const yOf = v => { const [, lo, hi] = state.v[k]; return TOP + LOW + (HIGH - LOW) * (v - lo) / (hi - lo || 1); };
+  const fix = k == 'lane' && sprite('fixbar', x + 95, 0), knob = sprite('knob', x + 21, 0);
+  knob.classList.add('knob');
+  const t = make('div', '', x, TOP, 150, 588);
+  t.tabIndex = 0; t.setAttribute('role', 'slider'); t.setAttribute('aria-label', label); t.setAttribute('aria-orientation', 'vertical');
+  const step = d => () => state && can(k) && send(k, val(k) + d);
+  const drag = (e, tap) => {
+    if (!state || !can(k)) return;
+    const r = t.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * 588, [, lo, hi] = state.v[k];
+    send(k, Math.round((lo + (LOW - y) / (LOW - HIGH) * (hi - lo)) / by) * by, tap);
+  };
+  t.onpointerdown = e => { t.setPointerCapture(e.pointerId); drag(e, true); };   // a tap jumps, sliding on from there glides
+  t.onpointermove = e => t.hasPointerCapture(e.pointerId) && drag(e);
+  t.onkeydown = e => { const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1}[e.key]; if (d) { e.preventDefault(); step(d)(); } };
+  const up = button(label + ' up', 'hispeed_arrow_plus0', x + 157, 845, 8, step(1), true);
+  const down = button(label + ' down', 'hispeed_arrow_plus0', x + 157, 917, 8, step(-1), true);
+  down.pic.style.transform = 'rotate(180deg)';
+  const n = make(ms ? 'button' : 'div', 'num', x, 872, 150, 46);
+  if (ms) { n.setAttribute('aria-label', label + ', fine range'); n.onclick = () => state && can(ms) && send(ms, val(ms) ? 0 : 1); }
+  draws.push(() => {
+    text(n, words()); moveY(knob, yOf(val(k)) - 16);
+    if (fix) { fix.hidden = !val('fix'); moveY(fix, yOf(val('fix')) - 4); }
+    const [v, lo, hi] = state.v[k];
+    attr(t, 'aria-valuemin', lo); attr(t, 'aria-valuemax', hi); attr(t, 'aria-valuenow', v); attr(t, 'aria-valuetext', words());
+    [knob, up, down, n].forEach(e => e.classList.toggle('lock', !can(k)));
+  });
+}
+
+home = stage;
+// The game's own keypad: key number, column, row. The game calls "00" 10 and the correct key 12.
+{
+  const pad = make('div', '', 0, 0); pad.id = 'pad'; pad.hidden = true;
+  const show = on => { pad.hidden = !on; attr(open, 'aria-expanded', on); };
+  const open = button('Keypad', 'key_open', 10, 7, 0, () => show(pad.hidden));
+  sprite('key_panel', 63, 511, pad);
+  let last = Promise.resolve();                          // one after another, so digits keep their order
+  const tap = n => { if (state && state.keys) last = last.then(() => call('key?k=' + n, 'POST')).catch(fail); };
+  const key = (n, name, label, x, y) => {
+    const b = button(label, name, x, y, 0, e => { if (!e.detail) tap(n); });   // keyboard only; touch taps on the way down
+    b.onpointerdown = () => tap(n); pad.append(b); return b;
+  };
+  [7, 8, 9, 4, 5, 6, 1, 2, 3, 0, 10].forEach((n, i) => {
+    const b = key(n, 'key', n == 10 ? '00' : '' + n, 84 + 102 * (i % 3), 493 + 97.5 * (i / 3 | 0)), s = 'key_' + (n == 10 ? '00' : n), [, , w, h] = ART[s];
+    sprite(s, (96 - w) / 2, (94 - h) / 2, b).style.position = 'absolute';
+  });
+  sprite('key', 288, 785.5, pad);                        // the blank key
+  key(12, 'key_del', 'Correct', 184, 892);
+  const x = button('Close keypad', 'key_close', 409, 477, 10, () => show(false)); pad.append(x);
+  show(false);
+  draws.push(() => [pad, open].forEach(e => e.classList.toggle('lock', !state.keys)));
+}
+
+async function call(path, method = 'GET') {
+  const quit = new AbortController(), t = setTimeout(() => quit.abort(), 3000);
+  let r, body;
+  try { r = await fetch(path, {method, headers: {'X-Code': code}, signal: quit.signal}); body = await r.text(); }
+  finally { clearTimeout(t); }
+  if (r.status == 403) { login(code == '0' ? 'Enter the code from sv_phonesub.ini on the PC' : 'Wrong code. It is in sv_phonesub.ini on the PC.'); throw ''; }
+  if (r.status == 409) throw 'The game cannot change that right now.';
+  if (!r.ok) throw 'Error ' + r.status;
+  return body;
+}
+const PLAIN = new Set([...DROPS.map(d => d[0]), 'lane', 'sound', 'draw', 'phones']);
+let leap = false;                             // the lane speed waiting to be sent came from a tap
+function send(k, v, tap) {                       // newest value per setting wins; one request at a time
+  const [, lo, hi] = state.v[k];
+  if (PLAIN.has(k)) v = Math.min(hi, Math.max(lo, v));
+  state.v[k][0] = k == 'fix' && v ? val('lane') : v;
+  if (state.song && AT_START.includes(k)) note('Saved. The game uses it from the next song.');
+  if (k == 'lane' && tap) leap = true;
+  queue[k] = v; seen = ''; hold = Date.now() + 400; render(); flush();
+}
+const pause = ms => new Promise(r => setTimeout(r, ms));   // the mod glides between speeds, so 30 a second is plenty
+async function flush() {
+  if (busy) return;
+  busy = true;
+  try { for (let k; (k = Object.keys(queue)[0]);) { const v = queue[k]; const now = k == 'lane' && leap ? '&now' : ''; delete queue[k]; if (now) leap = false; await call(`set?k=${k}&v=${v}${now}`, 'POST'); await pause(k == 'lane' ? 30 : 70); } }
+  catch (e) { for (const k in queue) delete queue[k]; leap = false; hold = 0; fail(e); }
+  busy = false;
+}
+
+// ---- song finder: the list comes from the game's own files, searching happens here ----
+// The game's font shows these characters differently from what they are in its files.
+const GAIJI = {'驩': 'Ø', '齲': '♥', '齶': '♡', '齷': 'é', '曦': 'à', '曩': 'è', '罇': 'ê', '骭': 'ü', '彜': 'ū', '驫': 'ā', '騫': 'á', '趁': 'Ǣ', '雋': 'Ǜ', '鬻': '♃', '鬥': 'Ã', '鬆': 'Ý', '隍': 'Ü', '頽': 'ä', '餮': 'Ƶ', '蔕': 'ũ', '闃': 'Ā', '饌': '²', '煢': 'ø', '疉': 'Ö', '霻': '♠', '釁': '🍄', '龕': '€', '黻': '*', '瀑': 'À', '麌': 'ó', '鑷': 'ゔ', '鹹': 'Ĥ', '鑒': '₩', '鬮': '¡', '盥': '⚙'};
+const DIFFS = ['NOV', 'ADV', 'EXH', 'INF', 'MXM', 'ULT'], FOURTH = ['', '', 'INF', 'GRV', 'HVN', 'VVD', 'XCD', 'NBL'];
+const VERSIONS = ['', 'BOOTH', 'INFINITE INFECTION', 'GRAVITY WARS', 'HEAVENLY HAVEN', 'VIVID WAVE', 'EXCEED GEAR', 'NABLA'];
+const ROW = 156, list = $('list'), rows = [], jackets = new Map();
+let songs = null, found = [], picked = 0, fetching = 0, jacketTimer = 0, asked = 0;
+const plain = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+const pretty = s => s.replace(/&(lt|gt|amp|quot|apos);/g, (_, n) => ({lt: '<', gt: '>', amp: '&', quot: '"', apos: "'"})[n]).replace(/[\u4e00-\u9fff]/g, c => GAIJI[c] || c);
+function parse(tsv) {
+  return tsv.split('\n').filter(Boolean).map(line => {
+    const [id, title, kana, artist, artistKana, ascii, bpm, date, ver, inf, ...lv] = line.split('\t'), t = pretty(title), a = pretty(artist);
+    return {id: +id, title: t, artist: a, bpm: bpm / 100, date: +date, ver: +ver, inf: +inf, lv: lv.map(Number), order: plain(kana || t), key: [t, kana, a, artistKana, ascii].map(plain).join('\n')};
+  });
+}
+const SORTS = {
+  'Newest first': (a, b) => b.date - a.date || b.id - a.id, 'Title': (a, b) => a.order < b.order ? -1 : a.order > b.order ? 1 : a.id - b.id,
+  'Level, high to low': (a, b) => best(b) - best(a) || b.id - a.id, 'Level, low to high': (a, b) => best(a) - best(b) || a.id - b.id, 'BPM': (a, b) => a.bpm - b.bpm || a.id - b.id,
+};
+const options = (id, items) => $(id).append(...items.map(([v, t]) => new Option(t, v)));
+options('fdiff', [['', 'All charts'], ...DIFFS.map((d, i) => [i, i == 3 ? 'INF to NBL' : d])]);
+options('flevel', [['', 'All levels'], ...Array.from({length: 20}, (_, i) => [20 - i, 'Level ' + (20 - i)])]);
+options('fver', [['', 'All versions'], ...VERSIONS.map((v, i) => [i, v]).slice(1).reverse()]);
+options('fsort', Object.keys(SORTS).map(s => [s, s]));
+const charts = s => $('fdiff').value === '' ? s.lv : [s.lv[+$('fdiff').value]];
+const best = s => Math.max(...charts(s).filter(l => !$('flevel').value || (l / 10 | 0) == $('flevel').value), 0);
+function search() {
+  if (!songs) return;
+  const words = plain($('q').value).split(/\s+/).filter(Boolean), ver = $('fver').value, narrow = $('fdiff').value + $('flevel').value;
+  found = songs.filter(s => (!ver || s.ver == ver) && (!narrow || best(s) > 0) && words.every(w => s.key.includes(w))).sort(SORTS[$('fsort').value]);
+  text($('count'), found.length + (found.length == 1 ? ' song' : ' songs'));
+  $('tall').style.height = found.length * ROW + 'px'; list.scrollTop = 0; drawRows();
+}
+function levels(box, s) {
+  box.textContent = '';
+  s.lv.forEach((l, i) => { if (l) { const e = document.createElement('span'); e.className = 'l' + i; e.textContent = `${i == 3 ? FOURTH[s.inf] || 'INF' : DIFFS[i]} ${l < 170 ? l / 10 | 0 : (l / 10).toFixed(1)}`; box.append(e); } });
+}
+function picture(img, id) {                    // shows it now, or empties the frame until it has arrived
+  const url = jackets.get(id);
+  if (url) { jackets.delete(id); jackets.set(id, url); if (img.src != url) img.src = url; } else if (img.hasAttribute('src')) img.removeAttribute('src');
+  return !!url || url === '';
+}
+function drawRows() {                          // only the rows on screen exist, however long the list is
+  const first = Math.floor(list.scrollTop / ROW);
+  for (let i = first; i < first + rows.length; i++) {
+    const r = rows[i % rows.length], s = found[i];
+    r.hidden = !s; if (!s) continue;
+    if (r.y !== i) r.style.transform = `translateY(${(r.y = i) * ROW}px)`;
+    if (r.song != s) { r.song = s; text(r.line1, s.title); text(r.line2, s.artist); levels(r.lvs, s); }
+    r.classList.toggle('at', s.id == picked); picture(r.img, s.id);
+  }
+  clearTimeout(jacketTimer); jacketTimer = setTimeout(loadJackets, 120);     // not while it is still flying past
+}
+async function loadJackets() {
+  const next = rows.find(r => !r.hidden && r.song && !jackets.has(r.song.id) && !r.busy);
+  if (!next || fetching >= 4 || $('find').hidden) return;
+  const id = next.song.id; let url = '';
+  fetching++; next.busy = true; loadJackets();
+  try { const r = await fetch('jacket?id=' + id, {headers: {'X-Code': code}}); if (r.ok) url = URL.createObjectURL(await r.blob()); else if (r.status != 404) url = null; } catch { url = null; }
+  fetching--; next.busy = false;
+  if (url === null) return;                    // no connection: tried again when the list moves
+  jackets.set(id, url);
+  for (const [old, u] of jackets) { if (jackets.size <= 150) break; jackets.delete(old); if (u) URL.revokeObjectURL(u); }
+  rows.forEach(r => r.song && r.song.id == id && picture(r.img, id));
+  loadJackets();
+}
+function info(s) {
+  const box = $('info'); box.hidden = false; box.textContent = '';
+  const put = (tag, css, t) => { const e = document.createElement(tag); e.style.cssText = css; if (t) e.textContent = t; return box.appendChild(e); };
+  put('b', 'left:22px;top:14px;width:790px;font-size:40px', s.title);
+  picture(put('img', 'left:22px;top:84px;width:260px;height:260px'), s.id);
+  put('div', 'left:306px;top:88px;width:506px;font-size:32px', s.artist);
+  put('div', 'left:306px;top:140px;width:506px;font-size:28px;color:#ccc', `BPM ${s.bpm}   ${VERSIONS[s.ver] || ''}`);
+  const l = put('div', 'left:306px;top:200px;width:506px'); l.className = 'lvs'; levels(l, s);
+}
+async function go(s) {                         // tap: the game's wheel moves there, if it is on music select
+  picked = s.id; info(s); drawRows();
+  if (!state || !state.menu) return note('Go to music select in the game, then tap the song again.');
+  const mine = ++asked;
+  try {
+    let r = JSON.parse(await call('song?id=' + s.id, 'POST'));
+    for (let n = 0; !r.jump && n < 20 && mine == asked; n++) { await pause(120); r = JSON.parse(await call('state')); }
+    if (mine == asked) note(['The game did not answer.', 'The game is now on ' + s.title, 'This song is not available to you in the game.', 'The game is busy. Go back to the song list and tap again.'][r.jump]);
+  } catch (e) { fail(e); }
+}
+{
+  const tall = document.createElement('div'); tall.id = 'tall'; list.append(tall);
+  for (let i = 0; i < 9; i++) {
+    const r = make('button', 'row', 0, 0, 0, 0, list), add = tag => r.appendChild(document.createElement(tag));
+    r.style.left = r.style.top = ''; r.hidden = true;
+    r.img = add('img'); r.img.alt = ''; r.line1 = add('b'); r.line2 = add('i'); r.lvs = add('div'); r.lvs.className = 'lvs';
+    r.onclick = () => { $('q').blur(); go(r.song); }; rows.push(r);
+  }
+  list.addEventListener('scroll', drawRows, {passive: true});
+  let typing; $('q').oninput = () => { clearTimeout(typing); typing = setTimeout(search, 150); };
+  $('q').onkeydown = e => { if (e.key == 'Enter') $('q').blur(); };
+  for (const id of ['fdiff', 'flevel', 'fver', 'fsort']) $(id).onchange = search;
+}
+async function showFinder(on) {
+  $('find').hidden = !on; opts.hidden = on; stage.classList.toggle('find', on);
+  tabs.forEach((t, i) => { art(t.pic, ['tab_option', 'tab_search'][i] + (on == (i == 1) ? 0 : 1)); attr(t, 'aria-pressed', on == (i == 1)); t.style.opacity = on == (i == 1) ? .5 : 1; });   // lit = can be pressed
+  if (!on || songs) return on ? drawRows() : state && render();
+  text($('count'), 'Loading songs');
+  try {
+    const r = await fetch('songs', {headers: {'X-Code': code}});
+    if (!r.ok) throw 0;
+    // The app does not pass on which encoding the PC named, so it is fixed: the game's own.
+    songs = parse(new TextDecoder('shift_jis').decode(await r.arrayBuffer())); search();
+  } catch { text($('count'), 'Could not load the songs'); }
+}
+let notice = '', noticeEnd = 0, run = 0;
+function say(s) { text($('status'), Date.now() < noticeEnd ? notice : s); }
+function note(s) { notice = s; noticeEnd = Date.now() + 8000; say(s); }
+function fail(e) { if (e !== '') say(typeof e == 'string' ? e : 'Cannot reach the PC'); }
+function login(text) { $('ask').textContent = text; if ($('login').hidden) { $('login').hidden = false; $('code').value = ''; } }
+async function poll() {
+  if (!$('login').hidden) return;
+  try {
+    const body = await call('state'), s = JSON.parse(body);
+    if (run && s.run != run) return location.reload();   // the game was restarted, maybe with a newer mod
+    run = s.run;
+    if (busy || Date.now() < hold) return;
+    if (body != seen) { seen = body; state = s; render(); }
+    say(!s.ready ? 'Waiting for the game' : s.open ? '' : 'More settings unlock after you log in');
+  } catch (e) { seen = ''; if (state) { state.ready = state.keys = false; render(); } fail(e); }
+}
+let drawing = 0;
+function render() { if (!drawing) drawing = requestAnimationFrame(() => { drawing = 0; draws.forEach(f => f()); }); }
+function enter() { if (!/^\d{8}$/.test($('code').value)) return; code = $('code').value; try { localStorage.code = code; } catch {} $('code').blur(); $('login').hidden = true; poll(); }
+$('code').oninput = enter; $('login').onsubmit = e => { e.preventDefault(); enter(); };
+stage.addEventListener('pointerdown', e => { if (!e.target.closest('.open')) { closeDrops(); if (state) render(); } });
+// ---- own background: stays on this phone, never sent to the PC ----
+function store(mode, use) {                   // one record in the browser's own database
+  return new Promise((ok, no) => {
+    const o = indexedDB.open('subscreen', 1);
+    o.onupgradeneeded = () => o.result.createObjectStore('files');
+    o.onerror = () => no(o.error);
+    o.onsuccess = () => {
+      const t = o.result.transaction('files', mode), q = use(t.objectStore('files'));
+      t.oncomplete = () => { o.result.close(); ok(q.result); };
+      t.onabort = t.onerror = () => { o.result.close(); no(t.error); };
+    };
+  });
+}
+function load(tag, blob) {                    // resolves once the phone has shown it can decode the file
+  return new Promise((ok, no) => {
+    const e = document.createElement(tag), url = URL.createObjectURL(blob);
+    e.done = () => { if (tag == 'video') { e.pause(); e.removeAttribute('src'); e.load(); } URL.revokeObjectURL(url); };
+    e.onerror = () => { e.onerror = null; e.done(); no('This phone cannot open that file.'); };
+    if (tag == 'video') { e.muted = e.loop = e.playsInline = true; e.onloadeddata = () => ok(e); }
+    else e.onload = () => ok(e);
+    e.src = url;
+    if (tag == 'video') e.load();
+  });
+}
+async function shrink(blob) {                 // a camera photo can take 50 MB of memory; the screen needs far less
+  const i = await load('img', blob), s = Math.max(1280 / i.naturalWidth, 720 / i.naturalHeight, 0);
+  const c = document.createElement('canvas'), k = Math.min(1, s * Math.min(1.5, Math.max(1, Math.max(screen.width, screen.height) * devicePixelRatio / 1280)));
+  c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
+  i.done();
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no('This phone cannot open that file.'), 'image/jpeg', .88));
+}
+let back = null, watch = 0;
+async function setBack(blob) {
+  const e = blob && await load(/^video/.test(blob.type) ? 'video' : 'img', blob);
+  clearInterval(watch);
+  if (back) { back.remove(); back.done(); }
+  back = e; stage.classList.toggle('custom', !!e);
+  if (!e) return;
+  e.id = 'back'; e.alt = ''; document.body.insertBefore(e, stage);
+  if (e.tagName != 'VIDEO') return;
+  e.play().catch(() => {});
+  let total = 0, lost = 0, bad = 0;           // too heavy for this phone: keep the picture, stop the motion
+  watch = setInterval(() => {
+    if (document.hidden || e.paused || !e.getVideoPlaybackQuality) return;
+    const q = e.getVideoPlaybackQuality(), n = q.totalVideoFrames - total, d = q.droppedVideoFrames - lost;
+    total = q.totalVideoFrames; lost = q.droppedVideoFrames;
+    bad = n > 20 && d > n * .4 ? bad + 1 : 0;
+    if (bad == 3) { e.pause(); clearInterval(watch); watch = 0; note('Video is too heavy for this phone, so it is paused. Try 720p.'); }
+  }, 3000);
+}
+$('bgbtn').onclick = () => $('bgbox').hidden = false;
+$('bgclose').onclick = () => $('bgbox').hidden = true;
+$('bgpick').onclick = () => $('bgfile').click();
+$('bgreset').onclick = () => { $('bgbox').hidden = true; setBack(null); store('readwrite', s => s.delete('back')).catch(() => {}); };
+$('bgfile').onchange = async () => {
+  const f = $('bgfile').files[0]; $('bgfile').value = '';
+  if (!f) return;
+  $('bgbox').hidden = true; note('Loading background');
+  try {
+    const video = /^video/.test(f.type), b = video ? f : await shrink(f);
+    await setBack(b);
+    noticeEnd = 0;
+    store('readwrite', s => s.put(b, 'back')).catch(() => note('Shown now, but there is no room to keep it.'));
+  } catch (e) { note(typeof e == 'string' ? e : 'This phone cannot open that file.'); }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && back && back.tagName == 'VIDEO' && watch) back.play().catch(() => {}); });
+store('readonly', s => s.get('back')).then(b => b && setBack(b)).catch(() => {});
+
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px,${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+}
+addEventListener('resize', () => { if (document.activeElement != $('q')) fit(); }); $('q').onblur = () => setTimeout(fit, 300);   // the keyboard must not shrink the page
+ fit();
+try { code = localStorage.code || code; } catch {}
+// Ask again only after the last answer, and not while the page is out of sight.
+(async function loop() { if (!document.hidden) await poll(); setTimeout(loop, 500); })();
+</script>
+</html>
